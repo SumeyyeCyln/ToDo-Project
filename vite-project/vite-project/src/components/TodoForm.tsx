@@ -1,48 +1,33 @@
-import { useState, type FormEvent } from 'react'
-import type { Todo, TodoCategory } from '../interfaces/Todo'
-
-// Görevlerde seçilebilecek kategoriler.
-const categories: TodoCategory[] = ['Kişisel', 'İş', 'Eğitim', 'Alışveriş', 'Diğer']
+import { useId, useState, type FormEvent } from 'react'
+import type { Todo, TodoCategory, TodoDraft } from '../interfaces/Todo'
+import { CATEGORIES } from '../lib/todoSchema'
 
 interface TodoFormProps {
   editingTodo: Todo | null
-  onAdd: (todo: Omit<Todo, 'id' | 'completed' | 'createdAt'>) => void
-  onUpdate: (todo: Todo) => void
+  onSubmit: (draft: TodoDraft) => void
   onCancel: () => void
 }
 
 // Yeni görev eklemek veya seçili görevi düzenlemek için kullanılan form.
-function TodoForm({ editingTodo, onAdd, onUpdate, onCancel }: TodoFormProps) {
+function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
   const [title, setTitle] = useState(editingTodo?.title ?? '')
   const [description, setDescription] = useState(editingTodo?.description ?? '')
   const [dueDate, setDueDate] = useState(editingTodo?.dueDate ?? '')
   const [priority, setPriority] = useState<Todo['priority']>(editingTodo?.priority ?? 'medium')
   const [category, setCategory] = useState<TodoCategory>(editingTodo?.category ?? 'Kişisel')
+  const [titleError, setTitleError] = useState('')
+  const errorId = useId()
 
   // Form verisini kontrol eder, kaydeder ve alanları yeni görev için temizler.
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const cleanTitle = title.trim()
-    if (!cleanTitle) return
-
-    if (editingTodo) {
-      onUpdate({
-        ...editingTodo,
-        title: cleanTitle,
-        description: description.trim(),
-        dueDate,
-        priority,
-        category,
-      })
-    } else {
-      onAdd({
-        title: cleanTitle,
-        description: description.trim(),
-        dueDate,
-        priority,
-        category,
-      })
+    if (!cleanTitle) {
+      setTitleError('Başlık boş olamaz.')
+      return
     }
+
+    onSubmit({ title: cleanTitle, description: description.trim(), dueDate, priority, category })
 
     setTitle('')
     setDescription('')
@@ -67,13 +52,19 @@ function TodoForm({ editingTodo, onAdd, onUpdate, onCancel }: TodoFormProps) {
         Görev başlığı
         <input
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => {
+            setTitle(event.target.value)
+            setTitleError('')
+          }}
           placeholder="Örn. Proje sunumunu hazırla"
           maxLength={80}
           autoFocus={Boolean(editingTodo)}
           required
+          aria-invalid={Boolean(titleError)}
+          aria-describedby={titleError ? errorId : undefined}
         />
       </label>
+      {titleError && <p className="field-error" id={errorId} role="alert">{titleError}</p>}
 
       <label>
         Açıklama
@@ -104,7 +95,7 @@ function TodoForm({ editingTodo, onAdd, onUpdate, onCancel }: TodoFormProps) {
       <label>
         Kategori
         <select value={category} onChange={(event) => setCategory(event.target.value as TodoCategory)}>
-          {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+          {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
       </label>
 

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
+import StorageAlert from '../components/StorageAlert'
 import TodoForm from '../components/TodoForm'
 import TodoItem from '../components/TodoItem'
-import type { Todo, TodoCategory, TodoFilter, TodoSort } from '../interfaces/Todo'
+import UndoToast from '../components/UndoToast'
+import { useTodos } from '../hooks/useTodos'
+import type { TodoCategory, TodoDraft, TodoFilter, TodoSort } from '../interfaces/Todo'
+import { showNotification } from '../lib/notify'
+import { readItem, writeItem } from '../lib/safeStorage'
+import { CATEGORIES } from '../lib/todoSchema'
 
-// Uygulama tercihlerini ve görevleri tarayıcıda saklamak için kullanılan anahtarlar.
-const STORAGE_KEY = 'todo-project-tasks'
 const THEME_STORAGE_KEY = 'todo-project-theme'
 const NOTIFIED_STORAGE_KEY = 'todo-project-notified'
-const categories: TodoCategory[] = ['Kişisel', 'İş', 'Eğitim', 'Alışveriş', 'Diğer']
 type Theme = 'light' | 'dark'
 
 // Yerel tarihi tarih filtrelerinde kullanılacak YYYY-AA-GG biçimine çevirir.
@@ -16,45 +19,6 @@ function getLocalDateString(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-// Kayıtlı görevleri yükler, eski kayıtların eksik alanlarını tamamlar.
-function loadTodos(): Todo[] {
-  const savedTodos = localStorage.getItem(STORAGE_KEY)
-  if (!savedTodos) return []
-
-  try {
-    const parsedTodos = JSON.parse(savedTodos) as Todo[]
-    if (!Array.isArray(parsedTodos)) return []
-
-    const usedIds = new Set<string>()
-    return parsedTodos.map((todo, index) => {
-      const originalId = todo.id || `migrated-task-${index}`
-      let id = originalId
-      let duplicateIndex = 1
-      while (!id || usedIds.has(id)) {
-        id = `${originalId}-${duplicateIndex}`
-        duplicateIndex += 1
-      }
-      usedIds.add(id)
-      return {
-        ...todo,
-        id,
-        category: categories.includes(todo.category) ? todo.category : 'Diğer',
-      }
-    })
-  } catch {
-    return []
-  }
-}
-
-// Yeni görev için mevcut kimliklerle çakışmayan bir kimlik üretir.
-function createTodoId(todos: Todo[]) {
-  let id = crypto.randomUUID()
-  while (todos.some((todo) => todo.id === id)) {
-    id = crypto.randomUUID()
-  }
-  return id
 }
 
 // Oluşturulan JSON veya CSV içeriğini indirilebilir dosya olarak sunar.
@@ -77,7 +41,7 @@ function escapeCsvCell(value: string) {
 // Aynı görev için aynı tarih bildiriminin tekrar gösterilmesini önler.
 function loadNotifiedIds() {
   try {
-    const parsedIds: unknown = JSON.parse(localStorage.getItem(NOTIFIED_STORAGE_KEY) ?? '[]')
+    const parsedIds: unknown = JSON.parse(readItem(NOTIFIED_STORAGE_KEY) ?? '[]')
     return Array.isArray(parsedIds) && parsedIds.every((id): id is string => typeof id === 'string')
       ? parsedIds
       : []
@@ -88,27 +52,24 @@ function loadNotifiedIds() {
 
 // Görev listesini, filtreleri, tema ayarını ve bildirimleri yöneten ana sayfa.
 function TodoPage() {
-  const [todos, setTodos] = useState<Todo[]>(loadTodos)
-  const [editingTodo, setEditingTodo] = useState<Todo | null>(null)
+  const { todos, undo, notice, backup, store } = useTodos()
+  // Kopya yerine kimlik tutulur; form açıkken listede yapılan değişiklik kaybolmaz.
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const editingTodo = todos.find((todo) => todo.id === editingId) ?? null
   const [filter, setFilter] = useState<TodoFilter>('all')
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<TodoCategory | 'all'>('all')
   const [dateFilter, setDateFilter] = useState<'all' | 'upcoming' | 'overdue'>('all')
   const [sort, setSort] = useState<TodoSort>('newest')
   const [theme, setTheme] = useState<Theme>(() => (
-    localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
+    readItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
   ))
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => (
     'Notification' in window ? Notification.permission : 'unsupported'
   ))
 
-  // Görev ve tema değişikliklerini tarayıcıda kalıcı olarak saklar.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos))
-  }, [todos])
-
-  useEffect(() => {
-    localStorage.setItem(THEME_STORAGE_KEY, theme)
+    writeItem(THEME_STORAGE_KEY, theme)
   }, [theme])
 
   // Uygulama açıkken, son tarihi bugün olan görevler için izinli bildirim gönderir.
@@ -121,15 +82,12 @@ function TodoPage() {
       const newNotifications = dueToday.filter((todo) => !notified.has(`${todo.id}:${todo.dueDate}`))
 
       for (const todo of newNotifications) {
-        const notification = new Notification('Bugünkü görev', {
-          body: `${todo.title} görevinin son tarihi bugün.`,
-        })
-        notification.onclick = () => window.focus()
+        if (!showNotification('Bugünkü görev', `${todo.title} görevinin son tarihi bugün.`)) return
         notified.add(`${todo.id}:${todo.dueDate}`)
       }
 
       if (newNotifications.length) {
-        localStorage.setItem(NOTIFIED_STORAGE_KEY, JSON.stringify([...notified]))
+        writeItem(NOTIFIED_STORAGE_KEY, JSON.stringify([...notified]))
       }
     }
 
@@ -138,20 +96,14 @@ function TodoPage() {
     return () => window.clearInterval(intervalId)
   }, [todos, notificationPermission])
 
-  // Görev ekleme, düzenleme, tamamlama ve silme işlemleri.
-  const addTodo = (todo: Omit<Todo, 'id' | 'completed' | 'createdAt'>) => {
-    const newTodo: Todo = {
-      ...todo,
-      id: createTodoId(todos),
-      completed: false,
-      createdAt: new Date().toISOString(),
+  const submitTodo = (draft: TodoDraft) => {
+    if (editingTodo) {
+      store.change((list) => list.map((todo) => (todo.id === editingTodo.id ? { ...todo, ...draft } : todo)))
+      setEditingId(null)
+      return
     }
-    setTodos((current) => [newTodo, ...current])
-  }
-
-  const updateTodo = (updatedTodo: Todo) => {
-    setTodos((current) => current.map((todo) => (todo.id === updatedTodo.id ? updatedTodo : todo)))
-    setEditingTodo(null)
+    const newTodo = { ...draft, id: crypto.randomUUID(), completed: false, createdAt: new Date().toISOString() }
+    store.change((list) => [newTodo, ...list])
   }
 
   // Tarayıcıdan görev hatırlatmaları için bildirim izni ister.
@@ -165,14 +117,13 @@ function TodoPage() {
   }
 
   const toggleTodo = (id: string) => {
-    setTodos((current) => current.map((todo) => (
+    store.change((list) => list.map((todo) => (
       todo.id === id ? { ...todo, completed: !todo.completed } : todo
     )))
   }
 
   const deleteTodo = (id: string) => {
-    setTodos((current) => current.filter((todo) => todo.id !== id))
-    if (editingTodo?.id === id) setEditingTodo(null)
+    store.change((list) => list.filter((todo) => todo.id !== id), 'Görev silindi.')
   }
 
   // Arama, seçili filtreler ve sıralamaya göre gösterilecek görevleri hazırlar.
@@ -230,15 +181,12 @@ function TodoPage() {
 
   // Toplu silme ve dosyaya aktarma işlemleri.
   const clearCompleted = () => {
-    if (!completedCount || !window.confirm(`${completedCount} tamamlanan görev silinsin mi?`)) return
-    setTodos((current) => current.filter((todo) => !todo.completed))
-    if (editingTodo?.completed) setEditingTodo(null)
+    store.change((list) => list.filter((todo) => !todo.completed), `${completedCount} tamamlanan görev silindi.`)
   }
 
   const clearAll = () => {
-    if (!todos.length || !window.confirm('Tüm görevler kalıcı olarak silinsin mi?')) return
-    setTodos([])
-    setEditingTodo(null)
+    if (!window.confirm('Tüm görevler silinsin mi?')) return
+    store.change(() => [], 'Tüm görevler silindi.')
   }
 
   const exportJson = () => {
@@ -299,6 +247,14 @@ function TodoPage() {
         </div>
       </header>
 
+      {notice && (
+        <StorageAlert
+          notice={notice}
+          onDownloadBackup={backup ? () => downloadFile(backup, 'gorevler-yedek.json', 'application/json') : undefined}
+          onDismiss={store.dismissNotice}
+        />
+      )}
+
       <section className="dashboard">
         <aside className="sidebar">
           <div className="stats">
@@ -314,9 +270,8 @@ function TodoPage() {
           <TodoForm
             key={editingTodo?.id ?? 'new-todo'}
             editingTodo={editingTodo}
-            onAdd={addTodo}
-            onUpdate={updateTodo}
-            onCancel={() => setEditingTodo(null)}
+            onSubmit={submitTodo}
+            onCancel={() => setEditingId(null)}
           />
         </aside>
 
@@ -351,13 +306,13 @@ function TodoPage() {
               <span aria-hidden="true">⌕</span>
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Görevlerde ara..." aria-label="Görevlerde ara" />
             </label>
-            <div className="filters" aria-label="Görev filtreleri">
+            <div className="filters" role="group" aria-label="Görev filtreleri">
               {([
                 ['all', 'Tümü'],
                 ['active', 'Aktif'],
                 ['completed', 'Tamamlanan'],
               ] as [TodoFilter, string][]).map(([value, label]) => (
-                <button key={value} className={filter === value ? 'active' : ''} type="button" onClick={() => setFilter(value)}>
+                <button key={value} className={filter === value ? 'active' : ''} aria-pressed={filter === value} type="button" onClick={() => setFilter(value)}>
                   {label}
                 </button>
               ))}
@@ -369,7 +324,7 @@ function TodoPage() {
               Kategori
               <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value as TodoCategory | 'all')}>
                 <option value="all">Tüm kategoriler</option>
-                {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+                {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
               </select>
             </label>
             <label>
@@ -396,7 +351,7 @@ function TodoPage() {
                 key={todo.id}
                 todo={todo}
                 onToggle={toggleTodo}
-                onEdit={setEditingTodo}
+                onEdit={(item) => setEditingId(item.id)}
                 onDelete={deleteTodo}
               />
             )) : (
@@ -409,6 +364,7 @@ function TodoPage() {
           </div>
         </section>
       </section>
+      {undo && <UndoToast label={undo.label} onUndo={store.undo} onDismiss={store.dismissUndo} />}
     </main>
   )
 }
