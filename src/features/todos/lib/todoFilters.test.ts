@@ -5,7 +5,7 @@ import { filterTodos, getStats } from './todoFilters'
 const today = '2026-12-29'
 const make = (id: string, changes: Partial<Todo> = {}): Todo => ({
   id, title: id, description: '', dueDate: '', priority: 'medium', category: 'Diğer',
-  completed: false, createdAt: `2026-01-0${id}T00:00:00.000Z`, ...changes,
+  status: 'todo', subtasks: [], recurrence: null, createdAt: `2026-01-0${id}T00:00:00.000Z`, ...changes,
 })
 const base: TodoFilters = { search: '', status: 'all', category: 'all', date: 'all', sort: 'newest' }
 const ids = (todos: Todo[], changes: Partial<TodoFilters>) => (
@@ -15,7 +15,7 @@ const ids = (todos: Todo[], changes: Partial<TodoFilters>) => (
 it('7 günlük sınırı yıl dönümünde doğru uygular', () => {
   const todos = [
     make('1', { dueDate: '2026-12-28' }), make('2', { dueDate: today }), make('3', { dueDate: '2027-01-05' }),
-    make('4', { dueDate: '2027-01-06' }), make('5'), make('6', { dueDate: today, completed: true }),
+    make('4', { dueDate: '2027-01-06' }), make('5'), make('6', { dueDate: today, status: 'done' }),
   ]
   expect(ids(todos, { date: 'upcoming' })).toBe('32')
   expect(ids(todos, { date: 'overdue' })).toBe('1')
@@ -30,7 +30,7 @@ it('tarihsiz görevleri sona, yüksek önceliği başa koyar', () => {
 })
 
 it('Türkçe büyük/küçük harfe duyarsız arar ve filtreleri birleştirir', () => {
-  const todos = [make('1', { title: 'IŞIK al' }), make('2', { description: 'ışık', completed: true }), make('3', { category: 'İş' })]
+  const todos = [make('1', { title: 'IŞIK al' }), make('2', { description: 'ışık', status: 'done' }), make('3', { category: 'İş' })]
   expect(ids(todos, { search: ' ışık ' })).toBe('21')
   expect(ids(todos, { search: 'ışık', status: 'active' })).toBe('1')
   expect(ids(todos, { category: 'İş' })).toBe('3')

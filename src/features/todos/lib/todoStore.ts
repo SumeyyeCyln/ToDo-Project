@@ -1,11 +1,14 @@
-import type { Todo } from '../types'
 import { listKeys, readItem, writeItem } from '../../../shared/lib/safeStorage'
-import { parseTodos } from './todoSchema'
+import type { Todo } from '../types'
+import type { Change } from './todoOperations'
+import { parseTodos, serializeTodos } from './todoSchema'
 
-export const STORAGE_KEY = 'todo-project-tasks'
+export const STORAGE_KEY = 'todo-project-data'
+// Sürüm 1 verisi yalnızca okunur; geçişten sonra da yerinde bırakılır.
+export const LEGACY_KEY = 'todo-project-tasks'
 export const BACKUP_PREFIX = `${STORAGE_KEY}-backup-`
 
-export type StorageNotice = 'repaired' | 'backup-failed' | 'save-failed'
+export type StorageNotice = 'repaired' | 'backup-failed' | 'newer-version' | 'save-failed'
 
 export interface TodoState {
   todos: Todo[]
@@ -25,7 +28,7 @@ function backUp(raw: string): boolean {
 // böylece okunamayan veri, uygulama açıldı diye ezilmez.
 export function createTodoStore() {
   let lastRaw: string | null = null
-  // Yedek alınamadıysa özgün veriyi korumak için yazma kapatılır.
+  // Özgün veri korunamayacaksa yazma kapatılır.
   let canSave = true
   let state: TodoState = { todos: [], undo: null, notice: null, backup: null }
   const listeners = new Set<() => void>()
@@ -36,22 +39,25 @@ export function createTodoStore() {
   }
 
   const load = (raw: string) => {
-    lastRaw = raw
-    const { todos, damaged } = parseTodos(raw)
-    canSave = !damaged || backUp(raw)
-    const notice = !damaged ? null : canSave ? 'repaired' : 'backup-failed'
+    const { todos, damaged, unsupported } = parseTodos(raw)
+    let notice: StorageNotice | null = null
+    if (unsupported) notice = 'newer-version'
+    else if (damaged) notice = backUp(raw) ? 'repaired' : 'backup-failed'
+    canSave = notice === null || notice === 'repaired'
     setState({ todos, undo: null, notice, backup: damaged ? raw : null })
   }
 
   const syncFromDisk = () => {
     const raw = readItem(STORAGE_KEY)
-    if (raw !== null && raw !== lastRaw) load(raw)
+    if (raw === null || raw === lastRaw) return
+    lastRaw = raw
+    load(raw)
   }
 
   const commit = (todos: Todo[], undo: TodoState['undo']) => {
     let notice = state.notice
     if (canSave) {
-      const raw = JSON.stringify(todos)
+      const raw = serializeTodos(todos)
       if (writeItem(STORAGE_KEY, raw)) {
         lastRaw = raw
         if (notice === 'save-failed') notice = null
@@ -63,6 +69,8 @@ export function createTodoStore() {
   }
 
   syncFromDisk()
+  const legacy = lastRaw === null ? readItem(LEGACY_KEY) : null
+  if (legacy !== null) load(legacy)
 
   return {
     getSnapshot: () => state,
@@ -79,12 +87,14 @@ export function createTodoStore() {
       }
     },
 
-    // undoLabel verilirse işlem geri alınabilir. Sonraki her değişiklik geri alma hakkını düşürür.
-    change(update: (todos: Todo[]) => Todo[], undoLabel?: string) {
+    // Sonraki her değişiklik, öncekini geri alma hakkını düşürür.
+    change(update: (todos: Todo[]) => Change) {
       // Kaydedilmemiş değişiklik varken diskteki eski veri belleği ezmemeli.
       if (state.notice !== 'save-failed') syncFromDisk()
       const previous = state.todos
-      commit(update(previous), undoLabel ? { label: undoLabel, previous } : null)
+      const { todos, undoLabel } = update(previous)
+      if (todos === previous) return
+      commit(todos, undoLabel ? { label: undoLabel, previous } : null)
     },
 
     undo() {

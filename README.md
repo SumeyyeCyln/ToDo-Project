@@ -10,30 +10,27 @@ Proje, React ve TypeScript kullanılarak geliştirilmiştir. Görev verileri tar
 
 ## Kullanılan Teknolojiler
 
-- React
-- TypeScript
-- JavaScript
-- HTML5
-- CSS3
-- Vite
-- LocalStorage
+- React, TypeScript, Vite
+- Zod (veri doğrulama), dnd-kit (sürükle-bırak), vite-plugin-pwa (çevrimdışı kullanım)
+- Vitest, Testing Library ve Playwright (testler)
+- LocalStorage (veri saklama)
 
 ## Proje Özellikleri
 
-- Yeni görev ekleme
-- Mevcut görevleri listeleme
-- Görevleri güncelleme ve silme
-- Görevleri tamamlandı olarak işaretleme
-- Görev başlığı ve açıklaması belirleme
-- Son tarih ve öncelik belirleme
-- Kategoriye göre görev oluşturma
-- Görevleri arama ve filtreleme
-- Tarihe ve önceliğe göre sıralama
-- Tamamlanma oranını görüntüleme
-- Karanlık mod desteği
-- Hatırlatıcıları görüntüleme
-- Görevleri JSON ve CSV formatında dışa aktarma
-- Tamamlanan görevleri temizleme
+- Görev ekleme, düzenleme, tamamlama ve silme; silmeyi geri alma
+- Tek satırda hızlı ekleme: `yarın rapor hazırla #iş !yüksek`, `her pazartesi toplantı`, `15 ocak sunum`
+- Alt görevler ve günlük, haftalık, aylık tekrar
+- Liste ve pano (Kanban) görünümü; fare, dokunma veya klavyeyle sürükleme
+- Kategori, öncelik, son tarih, arama, filtreleme ve sıralama
+- JSON ve CSV dışa aktarma, önizlemeli JSON içe aktarma
+- Karanlık mod, uygulama olarak yükleme ve çevrimdışı kullanım
+- Son tarihi bugün olan görevler için bildirim
+
+### Bilinmesi gerekenler
+
+- Veriler yalnızca kullandığınız tarayıcıda durur. Tarayıcı verilerini silmeden önce JSON olarak dışa aktarın.
+- Hatırlatıcılar yalnızca uygulama açıkken çalışır.
+- Bozuk kayıtlar onarılırken özgün veri yedeklenir ve uygulamadan indirilebilir.
 
 ## Ekran Görüntüleri
 
@@ -69,7 +66,17 @@ npm install
 npm run dev
 ```
 
-Uygulama, terminalde belirtilen localhost adresi üzerinden görüntülenebilir.
+Uygulama, terminalde belirtilen localhost adresi üzerinden görüntülenebilir. Node.js 20.19+ veya 22.12+ gerekir.
+
+### Diğer komutlar
+
+| Komut | Açıklama |
+|---|---|
+| `npm run build` | Üretim derlemesi |
+| `npm run lint` | Kod denetimi |
+| `npm test` | Birim ve bileşen testleri |
+| `npx playwright install chromium` | Uçtan uca testlerin tarayıcısını kurar (bir kez) |
+| `npm run test:e2e` | Uçtan uca testler; önce `npm run build` gerekir |
 
 ---
 

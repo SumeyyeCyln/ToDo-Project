@@ -1,8 +1,14 @@
 import { useId, useState, type FormEvent } from 'react'
-import { CATEGORIES, DEFAULT_CATEGORY, DESCRIPTION_MAX, PRIORITIES, PRIORITY_LABELS, TITLE_MAX } from '../constants'
-import type { Todo, TodoDraft } from '../types'
+import { CATEGORIES, DEFAULT_CATEGORY, DESCRIPTION_MAX, FREQUENCIES, FREQUENCY_LABELS, PRIORITIES, PRIORITY_LABELS, TITLE_MAX } from '../constants'
+import type { Frequency, Todo, TodoDraft } from '../types'
 
-const emptyDraft: TodoDraft = { title: '', description: '', dueDate: '', priority: 'medium', category: DEFAULT_CATEGORY }
+const emptyDraft: TodoDraft = {
+  title: '', description: '', dueDate: '', priority: 'medium', category: DEFAULT_CATEGORY, frequency: null,
+}
+
+const toDraft = ({ title, description, dueDate, priority, category, recurrence }: Todo): TodoDraft => (
+  { title, description, dueDate, priority, category, frequency: recurrence?.frequency ?? null }
+)
 
 interface TodoFormProps {
   editingTodo?: Todo
@@ -12,9 +18,11 @@ interface TodoFormProps {
 
 // Yeni görev eklemek veya verilen görevi düzenlemek için kullanılan form.
 function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
-  const [draft, setDraft] = useState<TodoDraft>(editingTodo ?? emptyDraft)
+  const [draft, setDraft] = useState<TodoDraft>(editingTodo ? toDraft(editingTodo) : emptyDraft)
   const [titleError, setTitleError] = useState('')
+  const [dateError, setDateError] = useState('')
   const errorId = useId()
+  const dateErrorId = useId()
   const update = (changes: Partial<TodoDraft>) => setDraft((current) => ({ ...current, ...changes }))
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -24,14 +32,11 @@ function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
       setTitleError('Başlık boş olamaz.')
       return
     }
-    // Yalnızca form alanları gönderilir; tamamlanma gibi güncel bilgiler ezilmez.
-    onSubmit({
-      title,
-      description: draft.description.trim(),
-      dueDate: draft.dueDate,
-      priority: draft.priority,
-      category: draft.category,
-    })
+    if (draft.frequency && !draft.dueDate) {
+      setDateError('Tekrarlayan görev için son tarih seç.')
+      return
+    }
+    onSubmit({ ...draft, title, description: draft.description.trim() })
     setDraft(emptyDraft)
   }
 
@@ -79,7 +84,16 @@ function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
       <div className="form-row">
         <label>
           Son tarih
-          <input type="date" value={draft.dueDate} onChange={(event) => update({ dueDate: event.target.value })} />
+          <input
+            type="date"
+            value={draft.dueDate}
+            onChange={(event) => {
+              update({ dueDate: event.target.value })
+              setDateError('')
+            }}
+            aria-invalid={Boolean(dateError)}
+            aria-describedby={dateError ? dateErrorId : undefined}
+          />
         </label>
         <label>
           Öncelik
@@ -89,12 +103,29 @@ function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
         </label>
       </div>
 
-      <label>
-        Kategori
-        <select value={draft.category} onChange={(event) => update({ category: event.target.value as Todo['category'] })}>
-          {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
-      </label>
+      {dateError && <p className="field-error" id={dateErrorId} role="alert">{dateError}</p>}
+
+      <div className="form-row">
+        <label>
+          Kategori
+          <select value={draft.category} onChange={(event) => update({ category: event.target.value as Todo['category'] })}>
+            {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
+        <label>
+          Tekrar
+          <select
+            value={draft.frequency ?? ''}
+            onChange={(event) => {
+              update({ frequency: (event.target.value || null) as Frequency | null })
+              setDateError('')
+            }}
+          >
+            <option value="">Tekrarlanmaz</option>
+            {FREQUENCIES.map((item) => <option key={item} value={item}>{FREQUENCY_LABELS[item]}</option>)}
+          </select>
+        </label>
+      </div>
 
       <button className="primary-button" type="submit">
         {editingTodo ? 'Değişiklikleri kaydet' : 'Görev ekle'}

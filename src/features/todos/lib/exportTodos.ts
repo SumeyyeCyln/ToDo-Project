@@ -1,4 +1,4 @@
-import { PRIORITY_LABELS } from '../constants'
+import { FREQUENCY_LABELS, PRIORITY_LABELS, STATUS_LABELS } from '../constants'
 import type { Todo } from '../types'
 
 // Hücreyi tırnaklar ve elektronik tabloda formül olarak çalışmasını önler.
@@ -14,13 +14,10 @@ export function toCsv(todos: Todo[]): string {
     todo.category,
     PRIORITY_LABELS[todo.priority],
     todo.dueDate,
-    todo.completed ? 'Tamamlandı' : 'Aktif',
+    STATUS_LABELS[todo.status],
+    todo.recurrence ? FREQUENCY_LABELS[todo.recurrence.frequency] : '',
   ])
-  const table = [['Başlık', 'Açıklama', 'Kategori', 'Öncelik', 'Son tarih', 'Durum'], ...rows]
+  const table = [['Başlık', 'Açıklama', 'Kategori', 'Öncelik', 'Son tarih', 'Durum', 'Tekrar'], ...rows]
   // BOM, Excel'in Türkçe karakterleri doğru okuması için gerekir.
   return `\uFEFF${table.map((row) => row.map(escapeCsvCell).join(';')).join('\r\n')}`
-}
-
-export function toJson(todos: Todo[]): string {
-  return JSON.stringify(todos, null, 2)
 }

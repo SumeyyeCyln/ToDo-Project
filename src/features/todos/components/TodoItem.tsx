@@ -1,51 +1,43 @@
-import { formatDate } from '../../../shared/lib/date'
-import { PRIORITY_LABELS } from '../constants'
-import { getDueStatus, type DueStatus } from '../lib/dueStatus'
+import type { TodoActions } from '../hooks/useTodos'
 import type { Todo } from '../types'
-
-const dueLabels: Partial<Record<DueStatus, string>> = { overdue: 'Gecikti', today: 'Bugün', tomorrow: 'Yarın' }
+import SubtaskList from './SubtaskList'
+import TodoTags from './TodoTags'
 
 interface TodoItemProps {
   todo: Todo
   today: string
-  onToggle: (id: string) => void
+  actions: TodoActions
   onEdit: (id: string) => void
-  onDelete: (id: string) => void
 }
 
-function TodoItem({ todo, today, onToggle, onEdit, onDelete }: TodoItemProps) {
-  const dueStatus = todo.completed ? null : getDueStatus(todo.dueDate, today)
-  const dueLabel = dueStatus && dueLabels[dueStatus]
+function TodoItem({ todo, today, actions, onEdit }: TodoItemProps) {
+  const done = todo.status === 'done'
 
   return (
-    <article className={`todo-item ${todo.completed ? 'todo-completed' : ''}`}>
+    <article className={`todo-item ${done ? 'todo-completed' : ''}`}>
       <button
         className="check-button"
         type="button"
-        onClick={() => onToggle(todo.id)}
-        aria-pressed={todo.completed}
+        onClick={() => actions.setStatus(todo.id, done ? 'todo' : 'done')}
+        aria-pressed={done}
         aria-label={`${todo.title} tamamlandı`}
       >
-        {todo.completed ? '✓' : ''}
+        {done ? '✓' : ''}
       </button>
 
       <div className="todo-content">
         <div className="todo-title-row">
           <h3>{todo.title}</h3>
-          <span className={`tag priority-${todo.priority}`}>{PRIORITY_LABELS[todo.priority]}</span>
+          {todo.status === 'doing' && <span className="tag">Yapılıyor</span>}
         </div>
-        <span className="tag">{todo.category}</span>
         {todo.description && <p>{todo.description}</p>}
-        <div className="todo-meta">
-          <span aria-hidden="true">◷</span>
-          <span>{todo.dueDate ? formatDate(todo.dueDate) : 'Tarih yok'}</span>
-          {dueLabel && <span className={`tag due-${dueStatus}`}>{dueLabel}</span>}
-        </div>
+        <TodoTags todo={todo} today={today} />
+        <SubtaskList todo={todo} onChange={actions.updateSubtasks} />
       </div>
 
       <div className="todo-actions">
         <button className="button" type="button" onClick={() => onEdit(todo.id)} aria-label={`${todo.title} görevini düzenle`}>Düzenle</button>
-        <button className="button danger" type="button" onClick={() => onDelete(todo.id)} aria-label={`${todo.title} görevini sil`}>Sil</button>
+        <button className="button danger" type="button" onClick={() => actions.remove(todo.id)} aria-label={`${todo.title} görevini sil`}>Sil</button>
       </div>
     </article>
   )

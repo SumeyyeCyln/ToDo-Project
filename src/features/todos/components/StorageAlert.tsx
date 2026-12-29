@@ -3,6 +3,7 @@ import type { StorageNotice } from '../lib/todoStore'
 const messages: Record<StorageNotice, string> = {
   repaired: 'Bazı kayıtlar bozuktu ve onarıldı. Özgün verinin yedeği saklandı.',
   'backup-failed': 'Kayıtlar bozuk ve yedeklenemedi. Özgün veriyi korumak için değişiklikler kaydedilmiyor.',
+  'newer-version': 'Kayıtlar uygulamanın daha yeni bir sürümüne ait. Veriyi korumak için değişiklikler kaydedilmiyor; sayfayı yenile.',
   'save-failed': 'Değişiklikler kaydedilemedi. Tarayıcı depolaması dolu veya kapalı olabilir.',
 }
 

@@ -6,6 +6,9 @@ import type { Todo } from '../types'
 const NOTIFIED_KEY = 'todo-project-notified'
 export type ReminderPermission = NotificationPermission | 'unsupported'
 
+// Gösterimi süren bildirimler; liste bu sırada değişirse ikinci kez gönderilmez.
+const sending = new Set<string>()
+
 function loadNotified(): string[] {
   try {
     const value: unknown = JSON.parse(readItem(NOTIFIED_KEY) ?? '[]')
@@ -13,6 +16,18 @@ function loadNotified(): string[] {
   } catch {
     return []
   }
+}
+
+async function remind(todo: Todo) {
+  const key = `${todo.id}:${todo.dueDate}`
+  if (sending.has(key) || loadNotified().includes(key)) return
+  sending.add(key)
+  if (await showNotification('Bugünkü görev', `${todo.title} görevinin son tarihi bugün.`, key)) {
+    // Geçmiş günlerin kayıtları elenir; liste sonsuza dek büyümez.
+    const current = loadNotified().filter((item) => item.endsWith(`:${todo.dueDate}`))
+    writeItem(NOTIFIED_KEY, JSON.stringify([...current, key]))
+  }
+  sending.delete(key)
 }
 
 // Uygulama açıkken, son tarihi bugün olan her görev için bir kez bildirim gösterir.
@@ -23,16 +38,7 @@ export function useDueNotifications(todos: Todo[], today: string) {
 
   useEffect(() => {
     if (permission !== 'granted') return
-    // Geçmiş günlerin kayıtları burada elenir; liste sonsuza dek büyümez.
-    const notified = new Set(loadNotified().filter((key) => key.endsWith(`:${today}`)))
-    const pending = todos.filter((todo) => (
-      !todo.completed && todo.dueDate === today && !notified.has(`${todo.id}:${today}`)
-    ))
-    for (const todo of pending) {
-      if (!showNotification('Bugünkü görev', `${todo.title} görevinin son tarihi bugün.`)) return
-      notified.add(`${todo.id}:${today}`)
-    }
-    if (pending.length) writeItem(NOTIFIED_KEY, JSON.stringify([...notified]))
+    todos.filter((todo) => todo.status !== 'done' && todo.dueDate === today).forEach((todo) => void remind(todo))
   }, [todos, today, permission])
 
   const requestPermission = async () => setPermission(await Notification.requestPermission())

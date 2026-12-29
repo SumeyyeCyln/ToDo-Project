@@ -5,10 +5,12 @@ const statusOptions: [StatusFilter, string][] = [['all', 'Tümü'], ['active', '
 
 interface TodoToolbarProps {
   filters: TodoFilters
+  // Panoda durum sütunlarla, sıra sürüklemeyle belirlenir.
+  board: boolean
   onChange: (changes: Partial<TodoFilters>) => void
 }
 
-function TodoToolbar({ filters, onChange }: TodoToolbarProps) {
+function TodoToolbar({ filters, board, onChange }: TodoToolbarProps) {
   return (
     <>
       <div className="toolbar">
@@ -22,13 +24,13 @@ function TodoToolbar({ filters, onChange }: TodoToolbarProps) {
             aria-label="Görevlerde ara"
           />
         </label>
-        <div className="segmented" role="group" aria-label="Görev filtreleri">
+        {!board && <div className="segmented" role="group" aria-label="Görev filtreleri">
           {statusOptions.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={filters.status === value} onClick={() => onChange({ status: value })}>
               {label}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       <div className="list-filters">
@@ -47,14 +49,15 @@ function TodoToolbar({ filters, onChange }: TodoToolbarProps) {
             <option value="overdue">Gecikenler</option>
           </select>
         </label>
-        <label>
+        {!board && <label>
           Sırala
           <select value={filters.sort} onChange={(event) => onChange({ sort: event.target.value as TodoSort })}>
             <option value="newest">En yeni</option>
             <option value="dueDate">Son tarihe göre</option>
             <option value="priority">Önceliğe göre</option>
+            <option value="manual">Pano sırası</option>
           </select>
-        </label>
+        </label>}
       </div>
     </>
   )
