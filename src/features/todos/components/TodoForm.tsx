@@ -1,39 +1,38 @@
 import { useId, useState, type FormEvent } from 'react'
-import type { Todo, TodoCategory, TodoDraft } from '../interfaces/Todo'
-import { CATEGORIES } from '../lib/todoSchema'
+import { CATEGORIES, DEFAULT_CATEGORY, DESCRIPTION_MAX, PRIORITIES, PRIORITY_LABELS, TITLE_MAX } from '../constants'
+import type { Todo, TodoDraft } from '../types'
+
+const emptyDraft: TodoDraft = { title: '', description: '', dueDate: '', priority: 'medium', category: DEFAULT_CATEGORY }
 
 interface TodoFormProps {
-  editingTodo: Todo | null
+  editingTodo?: Todo
   onSubmit: (draft: TodoDraft) => void
-  onCancel: () => void
+  onCancel?: () => void
 }
 
-// Yeni görev eklemek veya seçili görevi düzenlemek için kullanılan form.
+// Yeni görev eklemek veya verilen görevi düzenlemek için kullanılan form.
 function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
-  const [title, setTitle] = useState(editingTodo?.title ?? '')
-  const [description, setDescription] = useState(editingTodo?.description ?? '')
-  const [dueDate, setDueDate] = useState(editingTodo?.dueDate ?? '')
-  const [priority, setPriority] = useState<Todo['priority']>(editingTodo?.priority ?? 'medium')
-  const [category, setCategory] = useState<TodoCategory>(editingTodo?.category ?? 'Kişisel')
+  const [draft, setDraft] = useState<TodoDraft>(editingTodo ?? emptyDraft)
   const [titleError, setTitleError] = useState('')
   const errorId = useId()
+  const update = (changes: Partial<TodoDraft>) => setDraft((current) => ({ ...current, ...changes }))
 
-  // Form verisini kontrol eder, kaydeder ve alanları yeni görev için temizler.
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const cleanTitle = title.trim()
-    if (!cleanTitle) {
+    const title = draft.title.trim()
+    if (!title) {
       setTitleError('Başlık boş olamaz.')
       return
     }
-
-    onSubmit({ title: cleanTitle, description: description.trim(), dueDate, priority, category })
-
-    setTitle('')
-    setDescription('')
-    setDueDate('')
-    setPriority('medium')
-    setCategory('Kişisel')
+    // Yalnızca form alanları gönderilir; tamamlanma gibi güncel bilgiler ezilmez.
+    onSubmit({
+      title,
+      description: draft.description.trim(),
+      dueDate: draft.dueDate,
+      priority: draft.priority,
+      category: draft.category,
+    })
+    setDraft(emptyDraft)
   }
 
   return (
@@ -43,21 +42,21 @@ function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
           <span className="eyebrow">{editingTodo ? 'Kaydı Düzenle' : 'Yeni Görev'}</span>
           <h2>{editingTodo ? 'Görevi güncelle' : 'Görev oluştur'}</h2>
         </div>
-        {editingTodo && (
-          <button className="icon-button cancel-button" type="button" onClick={onCancel} aria-label="Düzenlemeyi iptal et">✕</button>
+        {onCancel && (
+          <button className="button cancel-button" type="button" onClick={onCancel} aria-label="Düzenlemeyi iptal et">✕</button>
         )}
       </div>
 
       <label>
         Görev başlığı
         <input
-          value={title}
+          value={draft.title}
           onChange={(event) => {
-            setTitle(event.target.value)
+            update({ title: event.target.value })
             setTitleError('')
           }}
           placeholder="Örn. Proje sunumunu hazırla"
-          maxLength={80}
+          maxLength={TITLE_MAX}
           autoFocus={Boolean(editingTodo)}
           required
           aria-invalid={Boolean(titleError)}
@@ -69,10 +68,10 @@ function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
       <label>
         Açıklama
         <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
+          value={draft.description}
+          onChange={(event) => update({ description: event.target.value })}
           placeholder="Göreve ait kısa notlar..."
-          maxLength={240}
+          maxLength={DESCRIPTION_MAX}
           rows={4}
         />
       </label>
@@ -80,21 +79,19 @@ function TodoForm({ editingTodo, onSubmit, onCancel }: TodoFormProps) {
       <div className="form-row">
         <label>
           Son tarih
-          <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+          <input type="date" value={draft.dueDate} onChange={(event) => update({ dueDate: event.target.value })} />
         </label>
         <label>
           Öncelik
-          <select value={priority} onChange={(event) => setPriority(event.target.value as Todo['priority'])}>
-            <option value="low">Düşük</option>
-            <option value="medium">Orta</option>
-            <option value="high">Yüksek</option>
+          <select value={draft.priority} onChange={(event) => update({ priority: event.target.value as Todo['priority'] })}>
+            {PRIORITIES.map((item) => <option key={item} value={item}>{PRIORITY_LABELS[item]}</option>)}
           </select>
         </label>
       </div>
 
       <label>
         Kategori
-        <select value={category} onChange={(event) => setCategory(event.target.value as TodoCategory)}>
+        <select value={draft.category} onChange={(event) => update({ category: event.target.value as Todo['category'] })}>
           {CATEGORIES.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
       </label>

@@ -1,5 +1,5 @@
-import type { Todo } from '../interfaces/Todo'
-import { listKeys, readItem, writeItem } from './safeStorage'
+import type { Todo } from '../types'
+import { listKeys, readItem, writeItem } from '../../../shared/lib/safeStorage'
 import { parseTodos } from './todoSchema'
 
 export const STORAGE_KEY = 'todo-project-tasks'

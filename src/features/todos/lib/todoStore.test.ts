@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Todo } from '../interfaces/Todo'
+import type { Todo } from '../types'
 import { BACKUP_PREFIX, createTodoStore, STORAGE_KEY } from './todoStore'
 
 const todo: Todo = {

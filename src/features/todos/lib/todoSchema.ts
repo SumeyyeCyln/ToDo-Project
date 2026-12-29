@@ -1,14 +1,13 @@
 import { z } from 'zod'
-import type { Todo } from '../interfaces/Todo'
-
-export const CATEGORIES = ['Kişisel', 'İş', 'Eğitim', 'Alışveriş', 'Diğer'] as const
+import { CATEGORIES, PRIORITIES } from '../constants'
+import type { Todo } from '../types'
 
 const fields = {
   id: z.string().min(1),
   title: z.string().trim().min(1),
   description: z.string(),
   dueDate: z.union([z.literal(''), z.iso.date()]),
-  priority: z.enum(['low', 'medium', 'high']),
+  priority: z.enum(PRIORITIES),
   category: z.enum(CATEGORIES),
   completed: z.boolean(),
   createdAt: z.iso.datetime(),

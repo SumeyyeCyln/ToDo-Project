@@ -1,9 +1,12 @@
-import TodoPage from './pages/TodoPage'
-import './App.css'
+import TodoPage from './features/todos/TodoPage'
+import ErrorBoundary from './shared/components/ErrorBoundary'
 
-// Uygulamanın ana görev sayfasını ve stillerini bir araya getirir.
 function App() {
-  return <TodoPage />
+  return (
+    <ErrorBoundary>
+      <TodoPage />
+    </ErrorBoundary>
+  )
 }
 
 export default App
