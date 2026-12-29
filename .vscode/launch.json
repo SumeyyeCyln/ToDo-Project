@@ -6,14 +6,14 @@
       "type": "node-terminal",
       "request": "launch",
       "command": "npm run dev",
-      "cwd": "${workspaceFolder}/vite-project/vite-project"
+      "cwd": "${workspaceFolder}"
     },
     {
       "name": "Chrome'da aç",
       "type": "chrome",
       "request": "launch",
       "url": "http://localhost:5173",
-      "webRoot": "${workspaceFolder}/vite-project/vite-project"
+      "webRoot": "${workspaceFolder}"
     }
   ]
 }

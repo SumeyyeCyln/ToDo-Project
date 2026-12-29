@@ -54,7 +54,7 @@ git clone https://github.com/busraagumustass/ToDo-Project.git
 **2. Proje klasörüne gidin:**
 
 ```bash
-cd ToDo-Project/vite-project/vite-project
+cd ToDo-Project
 ```
 
 **3. Gerekli paketleri yükleyin:**
