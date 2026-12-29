@@ -36,7 +36,23 @@ Proje, React ve TypeScript kullanılarak geliştirilmiştir. Görev verileri tar
 
 ### Görev Paneli
 
-![Görev Paneli](./ToDo_project_ss.jpeg)
+![Görev listesi, hızlı ekleme alanı ve alt görevler](./ToDo_project_ss.jpeg)
+
+### Pano Görünümü
+
+![Yapılacak, Yapılıyor ve Tamamlandı sütunlarından oluşan pano](./proje_ekran_resimleri/pano.jpeg)
+
+### Karanlık Mod
+
+![Karanlık modda görev listesi](./proje_ekran_resimleri/karanlikMoD.jpeg)
+
+### Görev Düzenleme
+
+![Düzenleme formu açıkken görev listesi](./proje_ekran_resimleri/gorevGuncelleme.jpeg)
+
+### Mobil Görünüm
+
+<img src="./proje_ekran_resimleri/mobil.jpeg" alt="Telefon ekranında görev paneli" width="320">
 
 ## Kurulum ve Çalıştırma
 
